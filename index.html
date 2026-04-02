@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>有休管理</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: rgba(0,0,0,0.10);
+    --border-md: rgba(0,0,0,0.18);
+    --text: #1a1a18;
+    --text-sub: #6b6a65;
+    --text-hint: #9b9a95;
+    --teal-bg: #e1f5ee;
+    --teal: #0f6e56;
+    --teal-light: #9fe1cb;
+    --purple-bg: #eeedfe;
+    --purple: #534ab7;
+    --amber-bg: #faeeda;
+    --amber: #854f0b;
+    --red-bg: #fcebeb;
+    --red: #a32d2d;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18;
+      --surface: #242422;
+      --border: rgba(255,255,255,0.10);
+      --border-md: rgba(255,255,255,0.18);
+      --text: #e8e6de;
+      --text-sub: #9b9a95;
+      --text-hint: #6b6a65;
+      --teal-bg: #085041;
+      --teal: #9fe1cb;
+      --teal-light: #0f6e56;
+      --purple-bg: #3c3489;
+      --purple: #afa9ec;
+      --amber-bg: #633806;
+      --amber: #fac775;
+      --red-bg: #791f1f;
+      --red: #f09595;
+    }
+  }
+  body { font-family: -apple-system, 'Hiragino Sans', 'Yu Gothic', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; min-height: 100vh; }
+  .page { display: none; } .page.active { display: block; }
+
+  /* ログイン */
+  #loginPage { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 1rem; }
+  .login-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 2rem; width: 100%; max-width: 360px; }
+  .login-card h1 { font-size: 18px; font-weight: 600; margin-bottom: 0.25rem; }
+  .login-card p  { font-size: 13px; color: var(--text-sub); margin-bottom: 1.5rem; }
+  .field { margin-bottom: 1rem; }
+  .field label { display: block; font-size: 12px; color: var(--text-sub); margin-bottom: 4px; }
+  .field input { width: 100%; padding: 9px 12px; border: 0.5px solid var(--border-md); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: 14px; font-family: inherit; }
+  .field input:focus { outline: none; border-color: var(--teal); }
+  .btn { width: 100%; padding: 10px; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; }
+  .btn-primary { background: var(--text); color: var(--bg); }
+  .btn-primary:hover { opacity: 0.85; }
+  .err { color: var(--red); font-size: 13px; margin-top: 0.75rem; display: none; }
+
+  /* アプリ共通 */
+  .app-wrap { max-width: 680px; margin: 0 auto; padding: 1rem; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: var(--surface); border-bottom: 0.5px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  header h1 { font-size: 15px; font-weight: 600; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .user-chip { font-size: 12px; color: var(--text-sub); }
+  .logout-btn { font-size: 12px; color: var(--text-hint); background: none; border: 0.5px solid var(--border); border-radius: 20px; padding: 4px 10px; cursor: pointer; font-family: inherit; }
+  .logout-btn:hover { color: var(--text); border-color: var(--border-md); }
+
+  /* タブ */
+  .tabs { display: flex; gap: 2px; border-bottom: 0.5px solid var(--border); margin-bottom: 1.25rem; overflow-x: auto; }
+  .tab { padding: 8px 14px; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; color: var(--text-sub); font-family: inherit; white-space: nowrap; }
+  .tab.active { color: var(--text); border-bottom-color: var(--text); font-weight: 500; }
+
+  /* カード */
+  .card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem; }
+  .card-title { font-size: 11px; font-weight: 600; color: var(--text-sub); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 1rem; }
+
+  /* メトリクス */
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.25rem; }
+  .metric { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1rem; }
+  .metric-label { font-size: 11px; color: var(--text-sub); margin-bottom: 4px; }
+  .metric-value { font-size: 26px; font-weight: 600; line-height: 1; }
+  .metric-unit  { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
+  .metric-value.warn { color: var(--red); }
+  .metric-value.ok   { color: var(--teal); }
+
+  /* 付与バー */
+  .grant-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+  .grant-row:last-child { border-bottom: none; }
+  .badge { font-size: 10px; padding: 2px 7px; border-radius: 20px; white-space: nowrap; font-weight: 500; flex-shrink: 0; margin-top: 2px; }
+  .badge-active   { background: var(--teal-bg); color: var(--teal); }
+  .badge-expiring { background: var(--amber-bg); color: var(--amber); }
+  .badge-expired  { background: var(--bg); color: var(--text-hint); }
+  .grant-info { flex: 1; min-width: 0; }
+  .grant-info .main { font-size: 13px; }
+  .grant-info .sub  { font-size: 11px; color: var(--text-hint); margin-top: 2px; }
+  .grant-days { font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .bar-wrap { height: 4px; background: var(--bg); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+  .bar-fill { height: 4px; border-radius: 2px; background: var(--teal); transition: width 0.4s; }
+
+  /* 使用履歴行 */
+  .use-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 0.5px solid var(--border); }
+  .use-row:last-child { border-bottom: none; }
+  .use-date { font-size: 12px; color: var(--text-sub); white-space: nowrap; min-width: 86px; }
+  .use-days { font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .use-memo { font-size: 13px; color: var(--text-sub); flex: 1; }
+  .del-btn  { font-size: 12px; color: var(--text-hint); background: none; border: 0.5px solid var(--border); border-radius: 4px; padding: 2px 8px; cursor: pointer; font-family: inherit; }
+  .del-btn:hover { color: var(--red); border-color: var(--red); }
+
+  /* フォーム */
+  .form-grid { display: grid; grid-template-columns: 1fr 70px 1fr auto; gap: 8px; align-items: end; }
+  .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .form-grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; }
+  @media (max-width: 520px) {
+    .form-grid, .form-grid-3, .form-grid-4 { grid-template-columns: 1fr 1fr; }
+  }
+  .f-group label { display: block; font-size: 11px; color: var(--text-sub); margin-bottom: 4px; }
+  .f-group input, .f-group select { width: 100%; padding: 8px 10px; border: 0.5px solid var(--border-md); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: 13px; font-family: inherit; }
+  .f-group input:focus, .f-group select:focus { outline: none; border-color: var(--teal); }
+  .add-btn { padding: 8px 14px; background: var(--text); color: var(--bg); border: none; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; white-space: nowrap; }
+  .add-btn:hover { opacity: 0.85; }
+  .add-btn-sm { padding: 6px 12px; background: var(--text); color: var(--bg); border: none; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; }
+  .note { font-size: 11px; color: var(--text-hint); margin-top: 8px; line-height: 1.6; }
+
+  /* 人事: アカウントテーブル */
+  .acct-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .acct-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-sub); padding: 6px 8px; border-bottom: 0.5px solid var(--border); }
+  .acct-table td { padding: 10px 8px; border-bottom: 0.5px solid var(--border); vertical-align: middle; }
+  .acct-table tr:last-child td { border-bottom: none; }
+  .acct-table tr.inactive td { opacity: 0.4; }
+  .role-badge { font-size: 10px; padding: 2px 7px; border-radius: 20px; font-weight: 500; }
+  .role-hr  { background: var(--teal-bg); color: var(--teal); }
+  .role-emp { background: var(--bg); color: var(--text-sub); }
+  .action-btn { font-size: 11px; color: var(--text-hint); background: none; border: 0.5px solid var(--border); border-radius: 4px; padding: 2px 8px; cursor: pointer; font-family: inherit; margin-left: 4px; }
+  .action-btn:hover { color: var(--text); border-color: var(--border-md); }
+  .action-btn.danger:hover { color: var(--red); border-color: var(--red); }
+
+  /* 付与テーブル */
+  .grant-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .grant-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-sub); padding: 6px 8px; border-bottom: 0.5px solid var(--border); }
+  .grant-table td { padding: 10px 8px; border-bottom: 0.5px solid var(--border); vertical-align: middle; }
+  .grant-table tr:last-child td { border-bottom: none; }
+
+  /* サマリーテーブル */
+  .summary-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .summary-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-sub); padding: 6px 8px; border-bottom: 0.5px solid var(--border); }
+  .summary-table td { padding: 10px 8px; border-bottom: 0.5px solid var(--border); }
+  .summary-table tr:last-child td { border-bottom: none; }
+  .remain-low { color: var(--red); font-weight: 600; }
+
+  /* ローディング */
+  .loading { text-align: center; padding: 2rem; color: var(--text-hint); font-size: 13px; }
+  .empty   { text-align: center; padding: 2rem; color: var(--text-hint); font-size: 13px; }
+
+  /* トースト */
+  #toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); font-size: 13px; padding: 8px 18px; border-radius: 20px; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 100; white-space: nowrap; }
+  #toast.show { opacity: 1; }
+
+  /* モーダル */
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 50; align-items: center; justify-content: center; padding: 1rem; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--surface); border-radius: var(--radius); padding: 1.5rem; width: 100%; max-width: 400px; }
+  .modal h2 { font-size: 15px; font-weight: 600; margin-bottom: 1rem; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1.25rem; }
+  .btn-cancel { padding: 8px 14px; background: none; border: 0.5px solid var(--border-md); border-radius: var(--radius-sm); font-size: 13px; cursor: pointer; font-family: inherit; color: var(--text); }
+</style>
+</head>
+<body>
+
+<!-- =============== ログイン =============== -->
+<div id="loginPage">
+  <div class="login-card">
+    <h1>有休管理</h1>
+    <p>社員番号とパスワードでログイン</p>
+    <div class="field">
+      <label>社員番号</label>
+      <input type="text" id="loginEmpId" placeholder="例: 1001" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>パスワード</label>
+      <input type="password" id="loginPw" placeholder="" autocomplete="current-password">
+    </div>
+    <button class="btn btn-primary" onclick="doLogin()">ログイン</button>
+    <p class="err" id="loginErr"></p>
+  </div>
+</div>
+
+<!-- =============== 従業員アプリ =============== -->
+<div id="empApp" class="page">
+  <header>
+    <h1>有休管理</h1>
+    <div class="header-right">
+      <span class="user-chip" id="empUserChip"></span>
+      <button class="logout-btn" onclick="logout()">ログアウト</button>
+    </div>
+  </header>
+  <div class="app-wrap">
+    <div class="tabs">
+      <button class="tab active" onclick="empTab('summary', this)">残日数</button>
+      <button class="tab" onclick="empTab('history', this)">使用履歴</button>
+      <button class="tab" onclick="empTab('grants', this)">付与内訳</button>
+    </div>
+
+    <!-- 残日数タブ -->
+    <div id="empSummary">
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">有効残日数</div>
+          <div class="metric-value ok" id="mRemain">—</div>
+          <div class="metric-unit">日</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">有効付与合計</div>
+          <div class="metric-value" id="mGranted">—</div>
+          <div class="metric-unit">日</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">累計使用</div>
+          <div class="metric-value" id="mUsed">—</div>
+          <div class="metric-unit">日</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">付与ブロック別 残日数</div>
+        <div id="grantBars"><div class="loading">読み込み中...</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">直近の使用</div>
+        <div id="recentUse"></div>
+      </div>
+    </div>
+
+    <!-- 使用履歴タブ -->
+    <div id="empHistory" style="display:none">
+      <div class="card">
+        <div class="card-title">使用日を追加</div>
+        <div class="form-grid">
+          <div class="f-group"><label>使用日</label><input type="date" id="useDate"></div>
+          <div class="f-group"><label>日数</label><input type="number" id="useDays" min="0.5" step="0.5" value="1"></div>
+          <div class="f-group"><label>メモ（任意）</label><input type="text" id="useMemo" placeholder="例: 私用"></div>
+          <button class="add-btn" style="align-self:end" onclick="addUse()">追加</button>
+        </div>
+        <p class="note">※ 正式な有休申請はオービック7で行ってください。このツールは残日数の自己確認用です。</p>
+      </div>
+      <div class="card">
+        <div class="card-title">使用履歴</div>
+        <div id="useList"><div class="loading">読み込み中...</div></div>
+      </div>
+    </div>
+
+    <!-- 付与内訳タブ -->
+    <div id="empGrants" style="display:none">
+      <div class="card">
+        <div class="card-title">付与レコード</div>
+        <div id="grantList"><div class="loading">読み込み中...</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =============== 人事アプリ =============== -->
+<div id="hrApp" class="page">
+  <header>
+    <h1>有休管理 — 人事</h1>
+    <div class="header-right">
+      <span class="user-chip" id="hrUserChip"></span>
+      <button class="logout-btn" onclick="logout()">ログアウト</button>
+    </div>
+  </header>
+  <div class="app-wrap">
+    <div class="tabs">
+      <button class="tab active" onclick="hrTab('summary', this)">全員サマリー</button>
+      <button class="tab" onclick="hrTab('grants', this)">付与登録</button>
+      <button class="tab" onclick="hrTab('accounts', this)">アカウント管理</button>
+    </div>
+
+    <!-- 全員サマリー -->
+    <div id="hrSummary">
+      <div class="card">
+        <div class="card-title">有休残日数 一覧</div>
+        <div id="summaryTable"><div class="loading">読み込み中...</div></div>
+      </div>
+    </div>
+
+    <!-- 付与登録 -->
+    <div id="hrGrants" style="display:none">
+      <div class="card">
+        <div class="card-title">付与レコードを追加</div>
+        <div class="form-grid-4">
+          <div class="f-group">
+            <label>対象従業員</label>
+            <select id="grantEmpSel"></select>
+          </div>
+          <div class="f-group"><label>付与日</label><input type="date" id="grantDate"></div>
+          <div class="f-group"><label>付与日数</label><input type="number" id="grantDays" min="0.5" step="0.5" value="10"></div>
+          <div class="f-group"><label>有効期限</label><input type="date" id="grantExpiry"></div>
+        </div>
+        <div style="margin-top:8px; display:flex; gap:8px; align-items:end">
+          <div class="f-group" style="flex:1"><label>メモ（任意）</label><input type="text" id="grantMemo" placeholder="例: 2024年度付与"></div>
+          <button class="add-btn" onclick="addGrant()">登録</button>
+        </div>
+        <p class="note">※ 付与日を入力すると有効期限が自動で2年後にセットされます。特別付与など異なる場合は手動で変更してください。</p>
+      </div>
+      <div class="card">
+        <div class="card-title">付与レコード一覧</div>
+        <div class="f-group" style="margin-bottom:12px">
+          <label>絞り込み</label>
+          <select id="grantFilterSel" onchange="renderGrantTable()">
+            <option value="">全従業員</option>
+          </select>
+        </div>
+        <div id="grantTable"><div class="loading">読み込み中...</div></div>
+      </div>
+    </div>
+
+    <!-- アカウント管理 -->
+    <div id="hrAccounts" style="display:none">
+      <div class="card">
+        <div class="card-title">新規アカウントを追加</div>
+        <div class="form-grid-4">
+          <div class="f-group"><label>社員番号</label><input type="text" id="newEmpId" placeholder="例: 1005"></div>
+          <div class="f-group"><label>氏名</label><input type="text" id="newName" placeholder="例: 山田 太郎"></div>
+          <div class="f-group"><label>初期パスワード</label><input type="text" id="newPw" placeholder="4文字以上"></div>
+          <div class="f-group">
+            <label>権限</label>
+            <select id="newRole">
+              <option value="emp">従業員</option>
+              <option value="hr">人事</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:8px; text-align:right">
+          <button class="add-btn" onclick="addAccount()">追加</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">アカウント一覧</div>
+        <div id="accountTable"><div class="loading">読み込み中...</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- パスワードリセットモーダル -->
+<div class="modal-bg" id="pwModal">
+  <div class="modal">
+    <h2>パスワードをリセット</h2>
+    <input type="hidden" id="pwModalEmpId">
+    <div class="field">
+      <label>新しいパスワード（4文字以上）</label>
+      <input type="text" id="newPwInput" placeholder="">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('pwModal')">キャンセル</button>
+      <button class="add-btn-sm" onclick="doResetPassword()">変更</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ===== 設定 =====
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbyzcnL69G0pZDLpHjGwi-Nx9hbRy7e477JV3_C-S7mCp1u6TAWJNGyzDp52fTiPBWk9/exec';
+
+// ===== 状態 =====
+let session = null; // { empId, name, role }
+let empData  = null; // { grants, uses, totalRemain }
+let hrAccounts = [];
+let hrGrants   = [];
+
+// ===== ログイン =====
+async function doLogin() {
+  const empId = document.getElementById('loginEmpId').value.trim();
+  const pw    = document.getElementById('loginPw').value;
+  const err   = document.getElementById('loginErr');
+  err.style.display = 'none';
+  if (!empId || !pw) { showErr(err, '社員番号とパスワードを入力してください'); return; }
+  try {
+    const res = await api({ action: 'login', empId, password: pw });
+    if (!res.ok) { showErr(err, res.error); return; }
+    session = { empId: res.empId, name: res.name, role: res.role };
+    document.getElementById('loginPage').style.display = 'none';
+    if (session.role === 'hr') {
+      show('hrApp');
+      document.getElementById('hrUserChip').textContent = session.name;
+      loadHrData();
+    } else {
+      show('empApp');
+      document.getElementById('empUserChip').textContent = session.name;
+      loadEmpData();
+    }
+  } catch(e) { showErr(err, 'サーバーに接続できません'); }
+}
+
+function logout() {
+  session = null; empData = null;
+  hide('empApp'); hide('hrApp');
+  document.getElementById('loginPage').style.display = 'flex';
+  document.getElementById('loginEmpId').value = '';
+  document.getElementById('loginPw').value = '';
+}
+
+// ===== 従業員 =====
+async function loadEmpData() {
+  const res = await api({ action: 'getMyData', empId: session.empId });
+  if (!res.ok) return;
+  empData = res;
+  renderEmpSummary();
+  renderUseList();
+  renderEmpGrantList();
+}
+
+function renderEmpSummary() {
+  const today = todayStr();
+  const activeGrants = empData.grants.filter(g => !g.expired);
+  const totalGranted  = activeGrants.reduce((s, g) => s + g.days, 0);
+  const totalUsed     = empData.uses.reduce((s, u) => s + u.days, 0);
+
+  const mRemain = document.getElementById('mRemain');
+  mRemain.textContent = empData.totalRemain;
+  mRemain.className = 'metric-value ' + (empData.totalRemain <= 3 ? 'warn' : 'ok');
+  document.getElementById('mGranted').textContent = totalGranted;
+  document.getElementById('mUsed').textContent    = totalUsed;
+
+  // 付与バー
+  const bars = document.getElementById('grantBars');
+  if (!empData.grants.length) { bars.innerHTML = '<div class="empty">付与レコードがありません</div>'; return; }
+  bars.innerHTML = empData.grants.map(g => {
+    const pct = g.days > 0 ? Math.round((g.remain / g.days) * 100) : 0;
+    const dLeft = daysBetween(today, g.expiry);
+    const badge = g.expired
+      ? '<span class="badge badge-expired">期限切れ</span>'
+      : dLeft <= 90
+        ? `<span class="badge badge-expiring">あと${dLeft}日</span>`
+        : '<span class="badge badge-active">有効</span>';
+    return `<div class="grant-row">
+      ${badge}
+      <div class="grant-info">
+        <div class="main">${g.date} 付与${g.memo ? ' — ' + g.memo : ''}</div>
+        <div class="sub">有効期限: ${g.expiry}</div>
+        <div class="bar-wrap"><div class="bar-fill" style="width:${g.expired?0:pct}%"></div></div>
+      </div>
+      <div class="grant-days">${g.remain}<span style="font-size:12px;font-weight:400;color:var(--text-sub)"> / ${g.days}日</span></div>
+    </div>`;
+  }).join('');
+
+  // 直近使用
+  const recent = [...empData.uses].slice(0, 3);
+  const ru = document.getElementById('recentUse');
+  ru.innerHTML = recent.length
+    ? recent.map(u => useRowHtml(u, false)).join('')
+    : '<div class="empty">使用履歴がありません</div>';
+}
+
+function renderUseList() {
+  const list = document.getElementById('useList');
+  list.innerHTML = empData.uses.length
+    ? empData.uses.map(u => useRowHtml(u, true)).join('')
+    : '<div class="empty">履歴がありません</div>';
+}
+
+function useRowHtml(u, showDel) {
+  return `<div class="use-row">
+    <span class="use-date">${u.date}</span>
+    <span class="use-days">${u.days}日</span>
+    <span class="use-memo">${u.memo || '—'}</span>
+    ${showDel ? `<button class="del-btn" onclick="deleteUse('${u.id}')">削除</button>` : ''}
+  </div>`;
+}
+
+function renderEmpGrantList() {
+  const list = document.getElementById('grantList');
+  list.innerHTML = empData.grants.length
+    ? empData.grants.map(g => `<div class="grant-row">
+        ${g.expired ? '<span class="badge badge-expired">期限切れ</span>' : '<span class="badge badge-active">有効</span>'}
+        <div class="grant-info">
+          <div class="main">${g.date} 付与 ${g.days}日${g.memo ? ' — ' + g.memo : ''}</div>
+          <div class="sub">有効期限: ${g.expiry}</div>
+        </div>
+        <div class="grant-days">${g.remain}日残</div>
+      </div>`).join('')
+    : '<div class="empty">付与レコードがありません</div>';
+}
+
+async function addUse() {
+  const date = document.getElementById('useDate').value;
+  const days = parseFloat(document.getElementById('useDays').value);
+  const memo = document.getElementById('useMemo').value;
+  if (!date || !days || days <= 0) { toast('日付と日数を入力してください'); return; }
+  const res = await api({ action: 'addUse', empId: session.empId, date, days, memo });
+  if (!res.ok) { toast(res.error); return; }
+  document.getElementById('useMemo').value = '';
+  toast('追加しました');
+  await loadEmpData();
+}
+
+async function deleteUse(id) {
+  if (!confirm('この使用履歴を削除しますか？')) return;
+  const res = await api({ action: 'deleteUse', empId: session.empId, id });
+  if (!res.ok) { toast(res.error); return; }
+  toast('削除しました');
+  await loadEmpData();
+}
+
+function empTab(name, el) {
+  document.querySelectorAll('#empApp .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('empSummary').style.display = name === 'summary' ? '' : 'none';
+  document.getElementById('empHistory').style.display = name === 'history' ? '' : 'none';
+  document.getElementById('empGrants').style.display  = name === 'grants'  ? '' : 'none';
+}
+
+// ===== 人事 =====
+async function loadHrData() {
+  const [sumRes, accRes, grantRes] = await Promise.all([
+    api({ action: 'getAllSummary', role: session.role }),
+    api({ action: 'getAccounts',  role: session.role }),
+    api({ action: 'getGrants',    role: session.role }),
+  ]);
+  if (sumRes.ok)   renderSummaryTable(sumRes.summary);
+  if (accRes.ok)   { hrAccounts = accRes.accounts; renderAccountTable(); populateEmpSelects(); }
+  if (grantRes.ok) { hrGrants = grantRes.grants; renderGrantTable(); }
+}
+
+function renderSummaryTable(summary) {
+  const el = document.getElementById('summaryTable');
+  el.innerHTML = `<table class="summary-table">
+    <thead><tr><th>社員番号</th><th>氏名</th><th>残日数</th><th>次回期限</th></tr></thead>
+    <tbody>${summary.map(s => `<tr>
+      <td style="color:var(--text-sub)">${s.empId}</td>
+      <td>${s.name}</td>
+      <td class="${s.totalRemain <= 3 ? 'remain-low' : ''}">${s.totalRemain}日</td>
+      <td style="color:var(--text-sub)">${s.nextExpiry || '—'}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+function renderAccountTable() {
+  const el = document.getElementById('accountTable');
+  el.innerHTML = `<table class="acct-table">
+    <thead><tr><th>社員番号</th><th>氏名</th><th>権限</th><th>状態</th><th>操作</th></tr></thead>
+    <tbody>${hrAccounts.map(a => `<tr class="${a.active ? '' : 'inactive'}">
+      <td style="color:var(--text-sub)">${a.empId}</td>
+      <td>${a.name}</td>
+      <td><span class="role-badge ${a.role === 'hr' ? 'role-hr' : 'role-emp'}">${a.role === 'hr' ? '人事' : '従業員'}</span></td>
+      <td>${a.active ? '<span style="color:var(--teal);font-size:12px">有効</span>' : '<span style="color:var(--text-hint);font-size:12px">無効</span>'}</td>
+      <td>
+        <button class="action-btn" onclick="openPwModal('${a.empId}')">PW変更</button>
+        <button class="action-btn ${a.active ? 'danger' : ''}" onclick="toggleAccount('${a.empId}', ${!a.active})">${a.active ? '無効化' : '有効化'}</button>
+      </td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+function renderGrantTable() {
+  const filterEmpId = document.getElementById('grantFilterSel')?.value || '';
+  const list = filterEmpId ? hrGrants.filter(g => String(g.empId) === filterEmpId) : hrGrants;
+  const today = todayStr();
+  const el = document.getElementById('grantTable');
+  el.innerHTML = list.length
+    ? `<table class="grant-table">
+        <thead><tr><th>社員番号/氏名</th><th>付与日</th><th>日数</th><th>有効期限</th><th>メモ</th><th></th></tr></thead>
+        <tbody>${list.map(g => {
+          const acc = hrAccounts.find(a => String(a.empId) === String(g.empId));
+          const expired = g.expiry < today;
+          return `<tr>
+            <td>${acc ? acc.name : g.empId}<span style="color:var(--text-hint);font-size:11px;margin-left:4px">${g.empId}</span></td>
+            <td>${g.date}</td>
+            <td>${g.days}日</td>
+            <td style="${expired ? 'color:var(--text-hint)' : ''}">${g.expiry}${expired ? ' <span style="font-size:10px">(期限切れ)</span>' : ''}</td>
+            <td style="color:var(--text-sub)">${g.memo || '—'}</td>
+            <td><button class="del-btn" onclick="deleteGrant('${g.id}')">削除</button></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>`
+    : '<div class="empty">レコードがありません</div>';
+}
+
+function populateEmpSelects() {
+  const opts = hrAccounts.filter(a => a.active).map(a =>
+    `<option value="${a.empId}">${a.name} (${a.empId})</option>`
+  ).join('');
+  document.getElementById('grantEmpSel').innerHTML = opts;
+  document.getElementById('grantFilterSel').innerHTML = '<option value="">全従業員</option>' + opts;
+}
+
+async function addAccount() {
+  const empId = document.getElementById('newEmpId').value.trim();
+  const name  = document.getElementById('newName').value.trim();
+  const pw    = document.getElementById('newPw').value.trim();
+  const role  = document.getElementById('newRole').value;
+  if (!empId || !name || !pw) { toast('全項目を入力してください'); return; }
+  const res = await api({ action: 'addAccount', role: session.role, empId, name, password: pw, newRole: role });
+  if (!res.ok) { toast(res.error); return; }
+  document.getElementById('newEmpId').value = '';
+  document.getElementById('newName').value  = '';
+  document.getElementById('newPw').value    = '';
+  toast('アカウントを追加しました');
+  await loadHrData();
+}
+
+async function toggleAccount(empId, active) {
+  const label = active ? '有効化' : '無効化';
+  if (!confirm(`${empId} を${label}しますか？`)) return;
+  const res = await api({ action: 'toggleAccount', role: session.role, empId, active });
+  if (!res.ok) { toast(res.error); return; }
+  toast(`${label}しました`);
+  await loadHrData();
+}
+
+function openPwModal(empId) {
+  document.getElementById('pwModalEmpId').value = empId;
+  document.getElementById('newPwInput').value   = '';
+  document.getElementById('pwModal').classList.add('open');
+}
+
+async function doResetPassword() {
+  const empId = document.getElementById('pwModalEmpId').value;
+  const newPw = document.getElementById('newPwInput').value.trim();
+  const res = await api({ action: 'resetPassword', role: session.role, empId, newPassword: newPw });
+  if (!res.ok) { toast(res.error); return; }
+  closeModal('pwModal');
+  toast('パスワードを変更しました');
+}
+
+async function addGrant() {
+  const empId  = document.getElementById('grantEmpSel').value;
+  const date   = document.getElementById('grantDate').value;
+  const days   = parseFloat(document.getElementById('grantDays').value);
+  const expiry = document.getElementById('grantExpiry').value;
+  const memo   = document.getElementById('grantMemo').value;
+  if (!empId || !date || !days || !expiry) { toast('必須項目を入力してください'); return; }
+  const res = await api({ action: 'addGrant', role: session.role, empId, date, days, expiry, memo });
+  if (!res.ok) { toast(res.error); return; }
+  document.getElementById('grantMemo').value = '';
+  toast('付与レコードを登録しました');
+  const grantRes = await api({ action: 'getGrants', role: session.role });
+  if (grantRes.ok) { hrGrants = grantRes.grants; renderGrantTable(); }
+  const sumRes = await api({ action: 'getAllSummary', role: session.role });
+  if (sumRes.ok) renderSummaryTable(sumRes.summary);
+}
+
+async function deleteGrant(id) {
+  if (!confirm('この付与レコードを削除しますか？')) return;
+  const res = await api({ action: 'deleteGrant', role: session.role, id });
+  if (!res.ok) { toast(res.error); return; }
+  toast('削除しました');
+  const grantRes = await api({ action: 'getGrants', role: session.role });
+  if (grantRes.ok) { hrGrants = grantRes.grants; renderGrantTable(); }
+}
+
+function hrTab(name, el) {
+  document.querySelectorAll('#hrApp .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('hrSummary').style.display  = name === 'summary'  ? '' : 'none';
+  document.getElementById('hrGrants').style.display   = name === 'grants'   ? '' : 'none';
+  document.getElementById('hrAccounts').style.display = name === 'accounts' ? '' : 'none';
+}
+
+// ===== ユーティリティ =====
+async function api(body) {
+  const res = await fetch(GAS_URL, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  return res.json();
+}
+
+function show(id) { document.getElementById(id).classList.add('active'); }
+function hide(id) { document.getElementById(id).classList.remove('active'); }
+
+function showErr(el, msg) { el.textContent = msg; el.style.display = 'block'; }
+
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function todayStr() { return new Date().toISOString().split('T')[0]; }
+
+function daysBetween(a, b) {
+  return Math.ceil((new Date(b) - new Date(a)) / 86400000);
+}
+
+// 付与日 → 有効期限を自動セット
+document.addEventListener('DOMContentLoaded', () => {
+  const today = todayStr();
+  document.getElementById('useDate').value = today;
+  document.getElementById('grantDate').value = today;
+  document.getElementById('grantExpiry').value = addYears(today, 2);
+
+  document.getElementById('grantDate').addEventListener('change', e => {
+    if (e.target.value) document.getElementById('grantExpiry').value = addYears(e.target.value, 2);
+  });
+});
+
+function addYears(dateStr, y) {
+  const d = new Date(dateStr);
+  d.setFullYear(d.getFullYear() + y);
+  return d.toISOString().split('T')[0];
+}
+</script>
+</body>
+</html>
